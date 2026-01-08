@@ -1304,6 +1304,32 @@ void handlePlayerUseItem (PlayerData *player, short x, short y, short z, uint8_t
         if ((fast_rand() & 3) == 0) placeTreeStructure(x, y, z);
       }
     }
+  } else if (
+    // Hoe tilling functionality
+    face != 255 && (
+      *item == I_wooden_hoe ||
+      *item == I_stone_hoe ||
+      *item == I_iron_hoe ||
+      *item == I_golden_hoe ||
+      *item == I_diamond_hoe ||
+      *item == I_netherite_hoe
+    ) && (
+      target == B_grass_block ||
+      target == B_snowy_grass_block ||
+      target == B_dirt ||
+      target == B_coarse_dirt ||
+      target == B_podzol
+    )
+  ) {
+    // Till the block into farmland
+    if (!makeBlockChange(x, y, z, B_farmland)) {
+      // Broadcast the block change to all players
+      for (int i = 0; i < MAX_PLAYERS; i ++) {
+        if (player_data[i].client_fd == -1) continue;
+        sc_blockUpdate(player_data[i].client_fd, x, y, z, B_farmland);
+      }
+    }
+    return;
   } else if (handlePlayerEating(player, true)) {
     // Reset eating timer and set eating flag
     player->flagval_16 = 0;
@@ -1572,11 +1598,22 @@ void hurtEntity (int entity_id, int attacker_id, uint8_t damage_type, uint8_t da
         PlayerData *player;
         if (getPlayerData(attacker_id, &player)) return;
         switch (mob->type) {
-          case 25: givePlayerItem(player, I_chicken, 1); break;
-          case 28: givePlayerItem(player, I_beef, 1 + (fast_rand() % 3)); break;
-          case 95: givePlayerItem(player, I_porkchop, 1 + (fast_rand() % 3)); break;
-          case 106: givePlayerItem(player, I_mutton, 1 + (fast_rand() & 1)); break;
-          case 145: givePlayerItem(player, I_rotten_flesh, (fast_rand() % 3)); break;
+          case 25: givePlayerItem(player, I_chicken, 1); break; // Chicken
+          case 28: givePlayerItem(player, I_beef, 1 + (fast_rand() % 3)); break; // Cow
+          case 95: givePlayerItem(player, I_porkchop, 1 + (fast_rand() % 3)); break; // Pig
+          case 106: givePlayerItem(player, I_mutton, 1 + (fast_rand() & 1)); break; // Sheep
+          case 145: givePlayerItem(player, I_rotten_flesh, (fast_rand() % 3)); break; // Zombie
+          case 110: // Skeleton
+            givePlayerItem(player, I_bone, (fast_rand() % 3));
+            if (fast_rand() % 4 == 0) givePlayerItem(player, I_arrow, 1 + (fast_rand() % 2));
+            break;
+          case 119: // Spider
+            givePlayerItem(player, I_string, (fast_rand() % 3));
+            if (fast_rand() % 3 == 0) givePlayerItem(player, I_spider_eye, 1);
+            break;
+          case 30: // Creeper
+            givePlayerItem(player, I_gunpowder, (fast_rand() % 3));
+            break;
           default: break;
         }
       }

@@ -38,13 +38,21 @@ uint8_t getChunkBiome (short x, short z) {
   short biome_x = div_floor(x, BIOME_SIZE);
   short biome_z = div_floor(z, BIOME_SIZE);
 
-  // The biome itself is plucked directly from the world seed.
-  // The 32-bit seed is treated as a 4x4 biome matrix, with each biome
-  // taking up 2 bytes. This is why there are only 4 biomes, excluding
-  // beaches. Using the world seed as a repeating pattern avoids
-  // having to generate and layer yet another hash.
-  uint8_t index = abs((biome_x & 3) + ((biome_z * 4) & 15));
-  return (world_seed >> (index * 2)) & 3;
+  // Generate a unique hash for the biome cell
+  uint8_t buf[4];
+  buf[0] = biome_x & 0xFF;
+  buf[1] = (biome_x >> 8) & 0xFF;
+  buf[2] = biome_z & 0xFF;
+  buf[3] = (biome_z >> 8) & 0xFF;
+  uint32_t biome_hash = splitmix64(*((uint32_t *)buf) ^ world_seed);
+
+  // Select from available biomes (excluding beach which is reserved)
+  // Currently we have biomes 0-13: plains, mangrove_swamp, desert, snowy_plains, beach,
+  // forest, taiga, savanna, jungle, swamp, meadow, sunflower_plains, birch_forest, old_growth_pine_taiga
+  // We use modulo to pick from biomes 0-3 and 5-13 (skipping beach at 4)
+  uint8_t biome_index = biome_hash % 13;
+  if (biome_index >= 4) biome_index++; // Skip beach (index 4)
+  return biome_index;
 
 }
 
@@ -100,6 +108,99 @@ uint8_t getCornerHeight (uint32_t hash, uint8_t biome) {
 
     case W_snowy_plains: {
       // Use fewer components with larger ranges to create hills
+      height += (
+        (hash & 7) +
+        (hash >> 4 & 7)
+      );
+      break;
+    }
+
+    case W_forest: {
+      // Rolling hills with oak and birch trees
+      height += (
+        (hash & 3) +
+        (hash >> 4 & 3) +
+        (hash >> 8 & 3) +
+        (hash >> 12 & 3)
+      );
+      break;
+    }
+
+    case W_taiga: {
+      // Slightly hilly terrain with spruce trees
+      height += (
+        (hash & 3) +
+        (hash >> 4 & 3) +
+        (hash >> 8 & 7)
+      );
+      break;
+    }
+
+    case W_savanna: {
+      // Mostly flat with occasional acacia trees
+      height += 2 + (
+        (hash & 3) +
+        (hash >> 4 & 3)
+      );
+      break;
+    }
+
+    case W_jungle: {
+      // Dense vegetation, hilly terrain
+      height += (
+        (hash & 7) +
+        (hash >> 4 & 3) +
+        (hash >> 8 & 3)
+      );
+      break;
+    }
+
+    case W_swamp: {
+      // Flat and wet, similar to mangrove swamp
+      height += (
+        (hash % 3) +
+        ((hash >> 4) % 3) +
+        ((hash >> 8) % 3)
+      );
+      // Create shallow water areas
+      if (height < 64) height -= (hash >> 24) & 1;
+      break;
+    }
+
+    case W_meadow: {
+      // Gentle rolling hills with flowers
+      height += 2 + (
+        (hash & 3) +
+        (hash >> 4 & 3) +
+        (hash >> 8 & 3)
+      );
+      break;
+    }
+
+    case W_sunflower_plains: {
+      // Similar to plains, mostly flat
+      height += (
+        (hash & 3) +
+        (hash >> 4 & 3) +
+        (hash >> 8 & 3) +
+        (hash >> 12 & 3)
+      );
+      break;
+    }
+
+    case W_birch_forest: {
+      // Similar to forest but with birch trees
+      height += (
+        (hash & 3) +
+        (hash >> 4 & 3) +
+        (hash >> 8 & 3) +
+        (hash >> 12 & 3)
+      );
+      break;
+    }
+
+    case W_old_growth_pine_taiga: {
+      // Hilly terrain with tall spruce trees
       height += (
         (hash & 7) +
         (hash >> 4 & 7)
@@ -245,6 +346,282 @@ uint8_t getTerrainAtFromCache (int x, int y, int z, int rx, int rz, ChunkAnchor 
       break;
     }
 
+    case W_forest: { // Dense forest with oak trees
+
+      if (feature.y < 64) break;
+
+      // Handle tree stem and the dirt under it
+      if (x == feature.x && z == feature.z) {
+        if (y == feature.y - 1) return B_dirt;
+        if (y >= feature.y && y < feature.y + 5) return B_oak_log;
+      }
+
+      // Get X/Z distance from center of tree
+      uint8_t dx = x > feature.x ? x - feature.x : feature.x - x;
+      uint8_t dz = z > feature.z ? z - feature.z : feature.z - z;
+
+      // Generate leaf clusters (larger than plains trees)
+      if (dx < 3 && dz < 3 && y >= feature.y + 2 && y < feature.y + 5) {
+        if (y == feature.y + 4 && dx == 2 && dz == 2) break;
+        return B_oak_leaves;
+      }
+      if (dx < 2 && dz < 2 && y >= feature.y + 5 && y <= feature.y + 6) {
+        if (y == feature.y + 6 && dx == 1 && dz == 1) break;
+        return B_oak_leaves;
+      }
+
+      if (y == height) return B_grass_block;
+      return B_air;
+    }
+
+    case W_birch_forest: { // Forest with birch-like trees (using oak blocks)
+
+      if (feature.y < 64) break;
+
+      // Taller, slimmer trees
+      if (x == feature.x && z == feature.z) {
+        if (y == feature.y - 1) return B_dirt;
+        if (y >= feature.y && y < feature.y + 6) return B_oak_log;
+      }
+
+      uint8_t dx = x > feature.x ? x - feature.x : feature.x - x;
+      uint8_t dz = z > feature.z ? z - feature.z : feature.z - z;
+
+      // Smaller, rounder leaf clusters
+      if (dx < 2 && dz < 2 && y >= feature.y + 3 && y <= feature.y + 6) {
+        if (y == feature.y + 6 && dx == 1 && dz == 1) break;
+        return B_oak_leaves;
+      }
+
+      if (y == height) return B_grass_block;
+      return B_air;
+    }
+
+    case W_taiga: { // Tall spruce-like trees (using oak blocks)
+
+      if (feature.y < 64) break;
+
+      // Tall trunk
+      if (x == feature.x && z == feature.z) {
+        if (y == feature.y - 1) return B_dirt;
+        if (y >= feature.y && y < feature.y + 7) return B_oak_log;
+      }
+
+      uint8_t dx = x > feature.x ? x - feature.x : feature.x - x;
+      uint8_t dz = z > feature.z ? z - feature.z : feature.z - z;
+
+      // Conical shape - wider at bottom, narrow at top
+      if (y >= feature.y + 2 && y <= feature.y + 6) {
+        int tier = feature.y + 6 - y;
+        int radius = (tier > 2) ? 2 : 1;
+        if (dx <= radius && dz <= radius) {
+          if (dx == 0 && dz == 0) break; // trunk
+          return B_oak_leaves;
+        }
+      }
+      if (y == feature.y + 7 && dx == 0 && dz == 0) return B_oak_leaves;
+
+      // Add ferns on the ground
+      if (y == height + 1 && height >= 64) {
+        if ((x + z) % 5 == 0) return B_fern;
+      }
+
+      if (y == height) return B_grass_block;
+      return B_air;
+    }
+
+    case W_old_growth_pine_taiga: { // Very tall spruce-like trees
+
+      if (feature.y < 64) break;
+
+      // Very tall trunk (up to 10 blocks)
+      if (x == feature.x && z == feature.z) {
+        if (y == feature.y - 1) return B_dirt;
+        if (y >= feature.y && y < feature.y + 10) return B_oak_log;
+      }
+
+      uint8_t dx = x > feature.x ? x - feature.x : feature.x - x;
+      uint8_t dz = z > feature.z ? z - feature.z : feature.z - z;
+
+      // Conical shape with multiple tiers
+      if (y >= feature.y + 4 && y <= feature.y + 9) {
+        int tier = feature.y + 9 - y;
+        int radius = (tier > 3) ? 2 : 1;
+        if (dx <= radius && dz <= radius) {
+          if (dx == 0 && dz == 0) break;
+          return B_oak_leaves;
+        }
+      }
+      if (y == feature.y + 10 && dx == 0 && dz == 0) return B_oak_leaves;
+
+      // Podzol-like surface and large ferns
+      if (y == height + 1 && height >= 64 && (x + z) % 4 == 0) {
+        return B_large_fern;
+      }
+
+      if (y == height) return B_podzol;
+      return B_air;
+    }
+
+    case W_savanna: { // Flat terrain with acacia-like trees (umbrella shape)
+
+      if (feature.y < 64) break;
+
+      // Diagonal trunk pattern
+      if (x == feature.x && z == feature.z) {
+        if (y == feature.y - 1) return B_dirt;
+        if (y >= feature.y && y < feature.y + 4) return B_oak_log;
+      }
+
+      uint8_t dx = x > feature.x ? x - feature.x : feature.x - x;
+      uint8_t dz = z > feature.z ? z - feature.z : feature.z - z;
+
+      // Wide, flat canopy (umbrella shape)
+      if (y == feature.y + 4 || y == feature.y + 5) {
+        if (dx < 4 && dz < 4) {
+          if (dx == 3 && dz == 3) break;
+          return B_oak_leaves;
+        }
+      }
+
+      // Tall dry grass
+      if (y == height + 1 && height >= 64 && (x + z) % 3 == 0) {
+        return B_tall_dry_grass;
+      }
+
+      if (y == height) return B_grass_block;
+      return B_air;
+    }
+
+    case W_jungle: { // Dense jungle with tall trees
+
+      if (feature.y < 64) break;
+
+      // Very thick, tall trunk
+      if (x == feature.x && z == feature.z) {
+        if (y == feature.y - 1) return B_dirt;
+        if (y >= feature.y && y < feature.y + 8) return B_oak_log;
+      }
+
+      uint8_t dx = x > feature.x ? x - feature.x : feature.x - x;
+      uint8_t dz = z > feature.z ? z - feature.z : feature.z - z;
+
+      // Large, dense canopy
+      if (dx < 4 && dz < 4 && y >= feature.y + 5 && y < feature.y + 8) {
+        if (y == feature.y + 7 && dx == 3 && dz == 3) break;
+        return B_oak_leaves;
+      }
+      if (dx < 2 && dz < 2 && y >= feature.y + 8 && y <= feature.y + 9) {
+        return B_oak_leaves;
+      }
+
+      // Vines on the sides
+      if (y >= feature.y + 1 && y <= feature.y + 5) {
+        if ((dx == 1 && dz == 0) || (dx == 0 && dz == 1)) {
+          if ((x + z + y) % 3 == 0) return B_vine;
+        }
+      }
+
+      // Dense undergrowth
+      if (y == height + 1 && height >= 64) {
+        if ((x + z) % 2 == 0) return B_fern;
+      }
+
+      if (y == height) return B_grass_block;
+      return B_air;
+    }
+
+    case W_swamp: { // Swampy wetland with shallow water
+
+      // Lily pads on water
+      if (x == feature.x && z == feature.z && y == 64 && height < 63) {
+        return B_lily_pad;
+      }
+
+      // Dead bushes and mushrooms
+      if (y == height + 1 && height >= 64) {
+        if (x == feature.x && z == feature.z) {
+          return feature.variant ? B_red_mushroom : B_brown_mushroom;
+        }
+      }
+
+      break;
+    }
+
+    case W_meadow: { // Flower-filled meadow
+
+      if (feature.y < 64) break;
+
+      // Occasional small trees
+      if (feature.variant == 1) {
+        if (x == feature.x && z == feature.z) {
+          if (y == feature.y - 1) return B_dirt;
+          if (y >= feature.y && y < feature.y + 4) return B_oak_log;
+        }
+
+        uint8_t dx = x > feature.x ? x - feature.x : feature.x - x;
+        uint8_t dz = z > feature.z ? z - feature.z : feature.z - z;
+
+        if (dx < 2 && dz < 2 && y >= feature.y + 2 && y <= feature.y + 4) {
+          if (y == feature.y + 4 && dx == 1 && dz == 1) break;
+          return B_oak_leaves;
+        }
+      }
+
+      // Lots of flowers
+      if (y == height + 1 && height >= 64) {
+        uint8_t flower_type = (x * 7 + z * 13) % 12;
+        switch (flower_type) {
+          case 0: return B_poppy;
+          case 1: return B_dandelion;
+          case 2: return B_azure_bluet;
+          case 3: return B_oxeye_daisy;
+          case 4: return B_cornflower;
+          case 5: return B_lily_of_the_valley;
+          case 6: return B_allium;
+          case 7: return B_blue_orchid;
+          case 8: case 9: return B_short_grass;
+          default: break;
+        }
+      }
+
+      if (y == height) return B_grass_block;
+      return B_air;
+    }
+
+    case W_sunflower_plains: { // Plains with sunflowers
+
+      if (feature.y < 64) break;
+
+      // Oak trees similar to plains
+      if (x == feature.x && z == feature.z && feature.variant == 1) {
+        if (y == feature.y - 1) return B_dirt;
+        if (y >= feature.y && y < feature.y + 5) return B_oak_log;
+      }
+
+      if (feature.variant == 1) {
+        uint8_t dx = x > feature.x ? x - feature.x : feature.x - x;
+        uint8_t dz = z > feature.z ? z - feature.z : feature.z - z;
+
+        if (dx < 3 && dz < 3 && y >= feature.y + 2 && y < feature.y + 5) {
+          if (y == feature.y + 4 && dx == 2 && dz == 2) break;
+          return B_oak_leaves;
+        }
+        if (dx < 2 && dz < 2 && y == feature.y + 5) {
+          return B_oak_leaves;
+        }
+      }
+
+      // Sunflowers scattered around
+      if (y == height + 1 && height >= 64) {
+        if ((x + z) % 4 == 0) return B_sunflower;
+        if ((x * 3 + z * 5) % 7 == 0) return B_short_grass;
+      }
+
+      if (y == height) return B_grass_block;
+      return B_air;
+    }
+
     default: break;
   }
 
@@ -252,9 +629,11 @@ uint8_t getTerrainAtFromCache (int x, int y, int z, int rx, int rz, ChunkAnchor 
   if (height >= 63) {
     if (y == height) {
       if (anchor.biome == W_mangrove_swamp) return B_mud;
+      if (anchor.biome == W_swamp) return B_mud;
       if (anchor.biome == W_snowy_plains) return B_snowy_grass_block;
       if (anchor.biome == W_desert) return B_sand;
       if (anchor.biome == W_beach) return B_sand;
+      if (anchor.biome == W_old_growth_pine_taiga) return B_podzol;
       return B_grass_block;
     }
     if (anchor.biome == W_snowy_plains && y == height + 1) {
@@ -308,6 +687,7 @@ uint8_t getTerrainAtFromCache (int x, int y, int z, int rx, int rz, ChunkAnchor 
   if (y <= height) {
     if (anchor.biome == W_desert) return B_sandstone;
     if (anchor.biome == W_mangrove_swamp) return B_mud;
+    if (anchor.biome == W_swamp) return B_mud;
     if (anchor.biome == W_beach && height > 64) return B_sandstone;
     return B_dirt;
   }

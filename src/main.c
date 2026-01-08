@@ -384,7 +384,12 @@ void handlePacket (int client_fd, int length, int packet_id, int state) {
               else if (mob_choice == 2) spawnMob(95, mob_x, mob_y, mob_z, 10); // Pig
               else if (mob_choice == 3) spawnMob(106, mob_x, mob_y, mob_z, 8); // Sheep
             } else {
-              spawnMob(145, mob_x, mob_y, mob_z, 20); // Zombie
+              // Spawn hostile mobs at night or underground
+              uint32_t hostile_choice = (r >> 12) & 7;
+              if (hostile_choice < 3) spawnMob(145, mob_x, mob_y, mob_z, 20); // Zombie
+              else if (hostile_choice < 5) spawnMob(110, mob_x, mob_y, mob_z, 20); // Skeleton
+              else if (hostile_choice < 7) spawnMob(119, mob_x, mob_y, mob_z, 16); // Spider
+              else spawnMob(30, mob_x, mob_y, mob_z, 20); // Creeper
             }
           }
         }

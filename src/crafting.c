@@ -236,6 +236,27 @@ void getCraftingOutput (PlayerData *player, uint8_t *count, uint16_t *item) {
             *count = 1;
             return;
           }
+          // Hoe recipes
+          if (
+            first < 2 &&
+            player->craft_items[first + 1] == first_item &&
+            ((
+              player->craft_items[first + 4] == I_stick &&
+              player->craft_items[first + 7] == I_stick
+            ) || (
+              player->craft_items[first + 3] == I_stick &&
+              player->craft_items[first + 6] == I_stick
+            ))
+          ) {
+            if (first_item == I_oak_planks) *item = I_wooden_hoe;
+            else if (first_item == I_cobblestone) *item = I_stone_hoe;
+            else if (first_item == I_iron_ingot) *item = I_iron_hoe;
+            else if (first_item == I_gold_ingot) *item = I_golden_hoe;
+            else if (first_item == I_diamond) *item = I_diamond_hoe;
+            else if (first_item == I_netherite_ingot) *item = I_netherite_hoe;
+            *count = 1;
+            return;
+          }
           if (
             first_item == I_oak_planks ||
             first_item == I_cobblestone
@@ -263,6 +284,258 @@ void getCraftingOutput (PlayerData *player, uint8_t *count, uint16_t *item) {
       }
       break;
 
+    case 6:
+      // 6-item recipes
+      switch (first_item) {
+        case I_oak_planks:
+          // Fence recipe (planks + sticks in H pattern)
+          if (
+            first == 0 &&
+            player->craft_items[1] == I_stick &&
+            player->craft_items[2] == I_oak_planks &&
+            player->craft_items[3] == I_oak_planks &&
+            player->craft_items[4] == I_stick &&
+            player->craft_items[5] == I_oak_planks
+          ) {
+            *item = I_oak_fence;
+            *count = 3;
+            return;
+          }
+          // Door recipe (2x3 planks)
+          if (
+            first == 0 &&
+            player->craft_items[1] == I_oak_planks &&
+            player->craft_items[3] == I_oak_planks &&
+            player->craft_items[4] == I_oak_planks &&
+            player->craft_items[6] == I_oak_planks &&
+            player->craft_items[7] == I_oak_planks
+          ) {
+            *item = I_oak_door;
+            *count = 3;
+            return;
+          }
+          // Trapdoor recipe (2x3 horizontal planks)
+          if (
+            first_row == 0 && first_col == 0 &&
+            player->craft_items[1] == I_oak_planks &&
+            player->craft_items[2] == I_oak_planks &&
+            player->craft_items[3] == I_oak_planks &&
+            player->craft_items[4] == I_oak_planks &&
+            player->craft_items[5] == I_oak_planks
+          ) {
+            *item = I_oak_trapdoor;
+            *count = 2;
+            return;
+          }
+          // Stairs recipe
+          if (
+            first == 0 &&
+            player->craft_items[3] == I_oak_planks &&
+            player->craft_items[4] == I_oak_planks &&
+            player->craft_items[6] == I_oak_planks &&
+            player->craft_items[7] == I_oak_planks &&
+            player->craft_items[8] == I_oak_planks
+          ) {
+            *item = I_oak_stairs;
+            *count = 4;
+            return;
+          }
+          break;
+        case I_cobblestone:
+          // Cobblestone stairs recipe
+          if (
+            first == 0 &&
+            player->craft_items[3] == I_cobblestone &&
+            player->craft_items[4] == I_cobblestone &&
+            player->craft_items[6] == I_cobblestone &&
+            player->craft_items[7] == I_cobblestone &&
+            player->craft_items[8] == I_cobblestone
+          ) {
+            *item = I_cobblestone_stairs;
+            *count = 4;
+            return;
+          }
+          break;
+        case I_stone:
+          // Stone stairs recipe
+          if (
+            first == 0 &&
+            player->craft_items[3] == I_stone &&
+            player->craft_items[4] == I_stone &&
+            player->craft_items[6] == I_stone &&
+            player->craft_items[7] == I_stone &&
+            player->craft_items[8] == I_stone
+          ) {
+            *item = I_stone_stairs;
+            *count = 4;
+            return;
+          }
+          break;
+        case I_bricks:
+          // Brick stairs recipe
+          if (
+            first == 0 &&
+            player->craft_items[3] == I_bricks &&
+            player->craft_items[4] == I_bricks &&
+            player->craft_items[6] == I_bricks &&
+            player->craft_items[7] == I_bricks &&
+            player->craft_items[8] == I_bricks
+          ) {
+            *item = I_brick_stairs;
+            *count = 4;
+            return;
+          }
+          break;
+        case I_glass:
+          // Glass pane recipe (6 glass in 2 rows)
+          if (
+            first == 0 &&
+            player->craft_items[1] == I_glass &&
+            player->craft_items[2] == I_glass &&
+            player->craft_items[3] == I_glass &&
+            player->craft_items[4] == I_glass &&
+            player->craft_items[5] == I_glass
+          ) {
+            *item = I_glass_pane;
+            *count = 16;
+            return;
+          }
+          break;
+        case I_iron_ingot:
+          // Iron bars recipe (6 iron in 2 rows)
+          if (
+            first == 0 &&
+            player->craft_items[1] == I_iron_ingot &&
+            player->craft_items[2] == I_iron_ingot &&
+            player->craft_items[3] == I_iron_ingot &&
+            player->craft_items[4] == I_iron_ingot &&
+            player->craft_items[5] == I_iron_ingot
+          ) {
+            *item = I_iron_bars;
+            *count = 16;
+            return;
+          }
+          // Iron door recipe (6 iron in 2x3)
+          if (
+            first == 0 &&
+            player->craft_items[1] == I_iron_ingot &&
+            player->craft_items[3] == I_iron_ingot &&
+            player->craft_items[4] == I_iron_ingot &&
+            player->craft_items[6] == I_iron_ingot &&
+            player->craft_items[7] == I_iron_ingot
+          ) {
+            *item = I_iron_door;
+            *count = 3;
+            return;
+          }
+          break;
+        case I_stick:
+          // Fence gate recipe (sticks + planks pattern)
+          if (
+            first == 0 &&
+            player->craft_items[1] == I_oak_planks &&
+            player->craft_items[2] == I_stick &&
+            player->craft_items[3] == I_stick &&
+            player->craft_items[4] == I_oak_planks &&
+            player->craft_items[5] == I_stick
+          ) {
+            *item = I_oak_fence_gate;
+            *count = 1;
+            return;
+          }
+          break;
+        default: break;
+      }
+      // Bed recipes (3 wool + 3 planks)
+      if (
+        first_row == 0 && first_col == 0 &&
+        player->craft_items[3] == I_oak_planks &&
+        player->craft_items[4] == I_oak_planks &&
+        player->craft_items[5] == I_oak_planks
+      ) {
+        if (
+          player->craft_items[0] == I_white_wool &&
+          player->craft_items[1] == I_white_wool &&
+          player->craft_items[2] == I_white_wool
+        ) { *item = I_white_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_red_wool &&
+          player->craft_items[1] == I_red_wool &&
+          player->craft_items[2] == I_red_wool
+        ) { *item = I_red_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_orange_wool &&
+          player->craft_items[1] == I_orange_wool &&
+          player->craft_items[2] == I_orange_wool
+        ) { *item = I_orange_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_yellow_wool &&
+          player->craft_items[1] == I_yellow_wool &&
+          player->craft_items[2] == I_yellow_wool
+        ) { *item = I_yellow_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_lime_wool &&
+          player->craft_items[1] == I_lime_wool &&
+          player->craft_items[2] == I_lime_wool
+        ) { *item = I_lime_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_green_wool &&
+          player->craft_items[1] == I_green_wool &&
+          player->craft_items[2] == I_green_wool
+        ) { *item = I_green_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_cyan_wool &&
+          player->craft_items[1] == I_cyan_wool &&
+          player->craft_items[2] == I_cyan_wool
+        ) { *item = I_cyan_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_blue_wool &&
+          player->craft_items[1] == I_blue_wool &&
+          player->craft_items[2] == I_blue_wool
+        ) { *item = I_blue_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_purple_wool &&
+          player->craft_items[1] == I_purple_wool &&
+          player->craft_items[2] == I_purple_wool
+        ) { *item = I_purple_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_magenta_wool &&
+          player->craft_items[1] == I_magenta_wool &&
+          player->craft_items[2] == I_magenta_wool
+        ) { *item = I_magenta_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_pink_wool &&
+          player->craft_items[1] == I_pink_wool &&
+          player->craft_items[2] == I_pink_wool
+        ) { *item = I_pink_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_gray_wool &&
+          player->craft_items[1] == I_gray_wool &&
+          player->craft_items[2] == I_gray_wool
+        ) { *item = I_gray_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_light_gray_wool &&
+          player->craft_items[1] == I_light_gray_wool &&
+          player->craft_items[2] == I_light_gray_wool
+        ) { *item = I_light_gray_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_light_blue_wool &&
+          player->craft_items[1] == I_light_blue_wool &&
+          player->craft_items[2] == I_light_blue_wool
+        ) { *item = I_light_blue_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_brown_wool &&
+          player->craft_items[1] == I_brown_wool &&
+          player->craft_items[2] == I_brown_wool
+        ) { *item = I_brown_bed; *count = 1; return; }
+        if (
+          player->craft_items[0] == I_black_wool &&
+          player->craft_items[1] == I_black_wool &&
+          player->craft_items[2] == I_black_wool
+        ) { *item = I_black_bed; *count = 1; return; }
+      }
+      break;
+
     case 7:
       // Legging recipes
       if (identical && player->craft_items[4] == 0 && player->craft_items[7] == 0) {
@@ -274,6 +547,23 @@ void getCraftingOutput (PlayerData *player, uint8_t *count, uint16_t *item) {
           case I_netherite_ingot: *item = I_netherite_leggings; *count = 1; return;
           default: break;
         }
+      }
+      // Ladder recipe (7 sticks in H pattern)
+      if (
+        first_item == I_stick &&
+        player->craft_items[0] == I_stick &&
+        player->craft_items[2] == I_stick &&
+        player->craft_items[3] == I_stick &&
+        player->craft_items[4] == I_stick &&
+        player->craft_items[5] == I_stick &&
+        player->craft_items[6] == I_stick &&
+        player->craft_items[8] == I_stick &&
+        player->craft_items[1] == 0 &&
+        player->craft_items[7] == 0
+      ) {
+        *item = I_ladder;
+        *count = 3;
+        return;
       }
       switch (first_item) {
         case I_oak_slab:
@@ -371,7 +661,9 @@ void getSmeltingOutput (PlayerData *player) {
   else if (*fuel == I_coal_block) fuel_value = 80;
   else if (*fuel == I_oak_planks) fuel_value = 1 + (fast_rand() & 1);
   else if (*fuel == I_oak_log) fuel_value = 1 + (fast_rand() & 1);
+  else if (*fuel == I_oak_wood) fuel_value = 1 + (fast_rand() & 1);
   else if (*fuel == I_crafting_table) fuel_value = 1 + (fast_rand() & 1);
+  else if (*fuel == I_bookshelf) fuel_value = 1 + (fast_rand() & 1);
   else if (*fuel == I_stick) fuel_value = (fast_rand() & 1);
   else if (*fuel == I_oak_sapling) fuel_value = (fast_rand() & 1);
   else if (*fuel == I_wooden_axe) fuel_value = 1;
@@ -379,6 +671,13 @@ void getSmeltingOutput (PlayerData *player) {
   else if (*fuel == I_wooden_shovel) fuel_value = 1;
   else if (*fuel == I_wooden_sword) fuel_value = 1;
   else if (*fuel == I_wooden_hoe) fuel_value = 1;
+  else if (*fuel == I_oak_fence) fuel_value = 1 + (fast_rand() & 1);
+  else if (*fuel == I_oak_fence_gate) fuel_value = 1 + (fast_rand() & 1);
+  else if (*fuel == I_oak_stairs) fuel_value = 1 + (fast_rand() & 1);
+  else if (*fuel == I_oak_slab) fuel_value = (fast_rand() & 1);
+  else if (*fuel == I_oak_door) fuel_value = 1;
+  else if (*fuel == I_oak_trapdoor) fuel_value = 1 + (fast_rand() & 1);
+  else if (*fuel == I_dried_kelp_block) fuel_value = 20;
   else return;
 
   uint8_t exchange = *material_count > fuel_value ? fuel_value : *material_count;
@@ -388,11 +687,24 @@ void getSmeltingOutput (PlayerData *player) {
   else registerSmeltingRecipe(I_oak_wood, I_charcoal);
   else registerSmeltingRecipe(I_raw_iron, I_iron_ingot);
   else registerSmeltingRecipe(I_raw_gold, I_gold_ingot);
+  else registerSmeltingRecipe(I_raw_copper, I_copper_ingot);
   else registerSmeltingRecipe(I_sand, I_glass);
   else registerSmeltingRecipe(I_chicken, I_cooked_chicken);
   else registerSmeltingRecipe(I_beef, I_cooked_beef);
   else registerSmeltingRecipe(I_porkchop, I_cooked_porkchop);
   else registerSmeltingRecipe(I_mutton, I_cooked_mutton);
+  else registerSmeltingRecipe(I_clay_ball, I_brick);
+  else registerSmeltingRecipe(I_iron_ore, I_iron_ingot);
+  else registerSmeltingRecipe(I_gold_ore, I_gold_ingot);
+  else registerSmeltingRecipe(I_copper_ore, I_copper_ingot);
+  else registerSmeltingRecipe(I_coal_ore, I_coal);
+  else registerSmeltingRecipe(I_diamond_ore, I_diamond);
+  else registerSmeltingRecipe(I_redstone_ore, I_redstone);
+  else registerSmeltingRecipe(I_lapis_ore, I_lapis_lazuli);
+  else registerSmeltingRecipe(I_kelp, I_dried_kelp);
+  else registerSmeltingRecipe(I_wet_sponge, I_sponge);
+  else registerSmeltingRecipe(I_netherrack, I_nether_brick);
+  else registerSmeltingRecipe(I_stone_bricks, I_cracked_stone_bricks);
   else return;
 
   *output_count += exchange;
