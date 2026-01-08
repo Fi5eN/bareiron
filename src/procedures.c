@@ -1601,6 +1601,70 @@ void hurtEntity (int entity_id, int attacker_id, uint8_t damage_type, uint8_t da
 
 }
 
+#ifdef ENABLE_SHOOTING_STARS
+// Spawns a shooting star (meteor) that lands near a random player
+// Places a glowstone block at the landing site and broadcasts a message
+void spawnShootingStar () {
+
+  // Find a random online player to target
+  int online_count = 0;
+  for (int i = 0; i < MAX_PLAYERS; i ++) {
+    if (player_data[i].client_fd != -1 && !(player_data[i].flags & 0x20)) {
+      online_count ++;
+    }
+  }
+  if (online_count == 0) return;
+
+  // Pick a random online player
+  int target_index = fast_rand() % online_count;
+  PlayerData *target = NULL;
+  for (int i = 0, count = 0; i < MAX_PLAYERS; i ++) {
+    if (player_data[i].client_fd != -1 && !(player_data[i].flags & 0x20)) {
+      if (count == target_index) {
+        target = &player_data[i];
+        break;
+      }
+      count ++;
+    }
+  }
+  if (target == NULL) return;
+
+  // Calculate landing position (random offset from player, 8-24 blocks away)
+  uint32_t r = fast_rand();
+  int8_t offset_x = ((r & 0xFF) % 17) - 8 + ((r >> 8) & 1 ? 8 : -8);
+  int8_t offset_z = (((r >> 16) & 0xFF) % 17) - 8 + ((r >> 24) & 1 ? 8 : -8);
+
+  short land_x = target->x + offset_x;
+  short land_z = target->z + offset_z;
+
+  // Find ground level at landing site (scan from height 80 down)
+  uint8_t land_y = 80;
+  for (int y = 79; y >= 1; y --) {
+    uint8_t block = getBlockAt(land_x, y, land_z);
+    if (!isPassableBlock(block) && block != B_oak_leaves) {
+      land_y = y + 1;
+      break;
+    }
+  }
+
+  // Don't place glowstone underwater or in lava
+  uint8_t target_block = getBlockAt(land_x, land_y, land_z);
+  if (target_block >= B_water && target_block < B_water + 8) return;
+  if (target_block >= B_lava && target_block < B_lava + 4) return;
+
+  // Place the glowstone block (meteor debris)
+  if (makeBlockChange(land_x, land_y, land_z, B_glowstone)) return;
+
+  // Broadcast the event to all players
+  for (int i = 0; i < MAX_PLAYERS; i ++) {
+    if (player_data[i].client_fd == -1) continue;
+    if (player_data[i].flags & 0x20) continue;
+    sc_systemChat(player_data[i].client_fd, "\xc2\xa7" "6* A shooting star has landed nearby!", 40);
+  }
+
+}
+#endif
+
 // Simulates events scheduled for regular intervals
 // Takes the time since the last tick in microseconds as the only arguemnt
 void handleServerTick (int64_t time_since_last_tick) {
@@ -1675,6 +1739,18 @@ void handleServerTick (int64_t time_since_last_tick) {
 
   // Perform regular checks for if it's time to write to disk
   writeDataToDiskOnInterval();
+
+  #ifdef ENABLE_SHOOTING_STARS
+  // Shooting stars only appear at night (between dusk and dawn)
+  // They have a ~1% chance of appearing each second
+  if (server_ticks % (uint32_t)TICKS_PER_SECOND == 0) {
+    if (world_time > 13000 && world_time < 23000) {
+      if ((fast_rand() % 100) == 0) {
+        spawnShootingStar();
+      }
+    }
+  }
+  #endif
 
   /**
    * If the RNG seed ever hits 0, it'll never generate anything

@@ -148,6 +148,11 @@
 // If defined, players are able to receive damage from nearby cacti.
 #define ENABLE_CACTUS_DAMAGE
 
+// If defined, shooting stars (meteors) can randomly appear at night,
+// landing near players and leaving behind glowstone blocks.
+// A fun cosmetic feature that gives players free resources!
+#define ENABLE_SHOOTING_STARS
+
 // If defined, logs unrecognized packet IDs
 // #define DEV_LOG_UNKNOWN_PACKETS
 
